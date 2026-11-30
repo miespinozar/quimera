@@ -1,1 +1,1 @@
-{}
+{"whatsapp":{"identifier":"whatsapp","description":"Lo único que web.whatsapp.com puede pedirle a Quimera: mostrar notificaciones y avisar los no leídos.","remote":{"urls":["https://web.whatsapp.com/*"]},"local":true,"windows":["principal"],"permissions":["allow-notificar","allow-no-leidos"]}}

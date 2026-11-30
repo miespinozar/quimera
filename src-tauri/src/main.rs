@@ -1,6 +1,9 @@
 // Quimera: WhatsApp Web en una ventana nativa.
 // Etapa 1: abrir web.whatsapp.com y poder iniciar sesión con el QR.
 // Etapa 2: ícono en la bandeja; cerrar la ventana la esconde en vez de salir.
+// Etapa 3: notificaciones de Plasma y contador de no leídos (ver avisos.rs).
+
+mod avisos;
 
 use tauri::menu::{Menu, MenuItem};
 use tauri::tray::TrayIconBuilder;
@@ -14,8 +17,13 @@ const WHATSAPP_URL: &str = "https://web.whatsapp.com/";
 const USER_AGENT: &str = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 \
     (KHTML, like Gecko) Chrome/142.0.0.0 Safari/537.36";
 
-// Nombre interno de la ventana, para encontrarla desde cualquier parte.
+// Nombres internos, para encontrar la ventana y la bandeja desde cualquier parte.
 const VENTANA: &str = "principal";
+const BANDEJA: &str = "bandeja";
+
+// El script que se mete en WhatsApp. `include_str!` lo copia dentro del
+// programa al compilar, así no hay que distribuir el .js aparte.
+const INYECCION: &str = include_str!("../inject.js");
 
 fn main() {
     tauri::Builder::default()
@@ -25,6 +33,12 @@ fn main() {
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
             mostrar_ventana(app);
         }))
+        // Los comandos que inject.js puede llamar desde WhatsApp.
+        // El permiso para usarlos está en capabilities/whatsapp.json.
+        .invoke_handler(tauri::generate_handler![
+            avisos::notificar,
+            avisos::no_leidos
+        ])
         .setup(|app| {
             let url = WHATSAPP_URL.parse().expect("la URL de WhatsApp es válida");
 
@@ -35,6 +49,7 @@ fn main() {
                 .inner_size(1100.0, 750.0)
                 .min_inner_size(600.0, 450.0)
                 .user_agent(USER_AGENT)
+                .initialization_script(INYECCION)
                 .build()?;
 
             crear_bandeja(app.handle())?;
@@ -63,13 +78,8 @@ fn crear_bandeja(app: &AppHandle) -> tauri::Result<()> {
     let salir = MenuItem::with_id(app, "salir", "Salir", true, None::<&str>)?;
     let menu = Menu::with_items(app, &[&alternar, &salir])?;
 
-    let icono = app
-        .default_window_icon()
-        .cloned()
-        .expect("tauri.conf.json define los íconos de la app");
-
-    TrayIconBuilder::with_id("bandeja")
-        .icon(icono)
+    TrayIconBuilder::with_id(BANDEJA)
+        .icon(avisos::icono_app(app))
         .tooltip("Quimera")
         .menu(&menu)
         .on_menu_event(|app, evento| match evento.id.as_ref() {

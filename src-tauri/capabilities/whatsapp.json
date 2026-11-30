@@ -1,0 +1,10 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "whatsapp",
+  "description": "Lo único que web.whatsapp.com puede pedirle a Quimera: mostrar notificaciones y avisar los no leídos.",
+  "windows": ["principal"],
+  "remote": {
+    "urls": ["https://web.whatsapp.com/*"]
+  },
+  "permissions": ["allow-notificar", "allow-no-leidos"]
+}

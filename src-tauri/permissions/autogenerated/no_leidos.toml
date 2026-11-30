@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-no-leidos"
+description = "Enables the no_leidos command without any pre-configured scope."
+commands.allow = ["no_leidos"]
+
+[[permission]]
+identifier = "deny-no-leidos"
+description = "Denies the no_leidos command without any pre-configured scope."
+commands.deny = ["no_leidos"]
