@@ -2,11 +2,13 @@
 //!
 //! Los dos comandos de aquí los llama inject.js desde dentro de WhatsApp.
 
+use std::path::PathBuf;
 use std::sync::OnceLock;
 
 use notify_rust::Notification;
 use tauri::image::Image;
 use tauri::{AppHandle, Manager};
+use tauri_plugin_opener::OpenerExt;
 
 use crate::{BANDEJA, VENTANA, mostrar_ventana};
 
@@ -42,6 +44,33 @@ pub fn notificar(app: AppHandle, id: u32, titulo: String, cuerpo: String) {
                 if let Some(ventana) = app.get_webview_window(VENTANA) {
                     let _ = ventana.eval(format!("window.__quimeraClic?.({id})"));
                 }
+            }
+        });
+    });
+}
+
+/// Avisa que terminó una descarga. Al hacer clic se abre la carpeta con el
+/// archivo marcado.
+pub fn descarga_lista(app: AppHandle, nombre: String, ruta: PathBuf) {
+    std::thread::spawn(move || {
+        let mut notificacion = Notification::new();
+        notificacion
+            .appname("Quimera")
+            .summary("Descarga lista")
+            .body(&escapar_html(&nombre))
+            .action("default", "Mostrar en la carpeta");
+
+        if let Some(icono) = ruta_icono(&app) {
+            notificacion.icon(icono);
+        }
+
+        let Ok(mostrada) = notificacion.show() else {
+            return;
+        };
+
+        mostrada.wait_for_action(|accion| {
+            if accion == "default" {
+                let _ = app.opener().reveal_item_in_dir(&ruta);
             }
         });
     });

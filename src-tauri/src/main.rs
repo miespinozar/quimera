@@ -2,12 +2,16 @@
 // Etapa 1: abrir web.whatsapp.com y poder iniciar sesión con el QR.
 // Etapa 2: ícono en la bandeja; cerrar la ventana la esconde en vez de salir.
 // Etapa 3: notificaciones de Plasma y contador de no leídos (ver avisos.rs).
+// Etapa 4: links al navegador, descargas, recordar la ventana y borrar datos.
 
 mod avisos;
+mod navegacion;
 
-use tauri::menu::{Menu, MenuItem};
+use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::TrayIconBuilder;
 use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindowBuilder, WindowEvent};
+use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
+use tauri_plugin_window_state::StateFlags;
 
 const WHATSAPP_URL: &str = "https://web.whatsapp.com/";
 
@@ -33,6 +37,18 @@ fn main() {
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
             mostrar_ventana(app);
         }))
+        // Para abrir links en tu navegador y mostrar archivos en su carpeta.
+        .plugin(tauri_plugin_opener::init())
+        // Para preguntarte antes de borrar los datos.
+        .plugin(tauri_plugin_dialog::init())
+        // Recuerda el tamaño y la posición de la ventana entre sesiones.
+        // Todo menos "si estaba visible": si saliste con la ventana
+        // escondida, igual queremos que se vea al abrir Quimera.
+        .plugin(
+            tauri_plugin_window_state::Builder::default()
+                .with_state_flags(StateFlags::all() & !StateFlags::VISIBLE)
+                .build(),
+        )
         // Los comandos que inject.js puede llamar desde WhatsApp.
         // El permiso para usarlos está en capabilities/whatsapp.json.
         .invoke_handler(tauri::generate_handler![
@@ -41,6 +57,7 @@ fn main() {
         ])
         .setup(|app| {
             let url = WHATSAPP_URL.parse().expect("la URL de WhatsApp es válida");
+            let (app_nav, app_ventanas) = (app.handle().clone(), app.handle().clone());
 
             // La ventana se crea aquí (y no en tauri.conf.json) porque
             // carga una página externa y le pasamos el user agent.
@@ -50,6 +67,9 @@ fn main() {
                 .min_inner_size(600.0, 450.0)
                 .user_agent(USER_AGENT)
                 .initialization_script(INYECCION)
+                .on_navigation(move |url| navegacion::al_navegar(&app_nav, url))
+                .on_new_window(move |url, _| navegacion::al_pedir_ventana(&app_ventanas, &url))
+                .on_download(navegacion::al_descargar)
                 .build()?;
 
             crear_bandeja(app.handle())?;
@@ -75,8 +95,16 @@ fn main() {
 /// sobre el ícono lo abre.
 fn crear_bandeja(app: &AppHandle) -> tauri::Result<()> {
     let alternar = MenuItem::with_id(app, "alternar", "Mostrar / esconder", true, None::<&str>)?;
+    let borrar = MenuItem::with_id(
+        app,
+        "borrar",
+        "Cerrar sesión y borrar datos…",
+        true,
+        None::<&str>,
+    )?;
     let salir = MenuItem::with_id(app, "salir", "Salir", true, None::<&str>)?;
-    let menu = Menu::with_items(app, &[&alternar, &salir])?;
+    let separador = PredefinedMenuItem::separator(app)?;
+    let menu = Menu::with_items(app, &[&alternar, &separador, &borrar, &salir])?;
 
     TrayIconBuilder::with_id(BANDEJA)
         .icon(avisos::icono_app(app))
@@ -84,6 +112,7 @@ fn crear_bandeja(app: &AppHandle) -> tauri::Result<()> {
         .menu(&menu)
         .on_menu_event(|app, evento| match evento.id.as_ref() {
             "alternar" => alternar_ventana(app),
+            "borrar" => borrar_datos(app),
             "salir" => app.exit(0),
             _ => {}
         })
@@ -111,4 +140,34 @@ fn mostrar_ventana(app: &AppHandle) {
         let _ = ventana.unminimize();
         let _ = ventana.set_focus();
     }
+}
+
+/// Borra todo lo que WhatsApp guardó en este computador (sesión, chats,
+/// caché) y vuelve a la pantalla del QR. Antes pregunta, por si acaso.
+fn borrar_datos(app: &AppHandle) {
+    mostrar_ventana(app);
+    let app_respuesta = app.clone();
+    app.dialog()
+        .message(
+            "Se borrarán la sesión, los chats y todo lo que WhatsApp guardó en este computador.\n\n\
+             Para desvincular Quimera del todo, quítala también en tu teléfono: \
+             WhatsApp → Dispositivos vinculados.",
+        )
+        .title("¿Cerrar sesión y borrar datos?")
+        .kind(MessageDialogKind::Warning)
+        .buttons(MessageDialogButtons::OkCancelCustom(
+            "Borrar todo".into(),
+            "Cancelar".into(),
+        ))
+        .show(move |confirmado| {
+            if !confirmado {
+                return;
+            }
+            if let Some(ventana) = app_respuesta.get_webview_window(VENTANA) {
+                let _ = ventana.clear_all_browsing_data();
+                if let Ok(url) = WHATSAPP_URL.parse() {
+                    let _ = ventana.navigate(url);
+                }
+            }
+        });
 }
