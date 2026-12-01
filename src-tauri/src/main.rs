@@ -3,13 +3,16 @@
 // Etapa 2: ícono en la bandeja; cerrar la ventana la esconde en vez de salir.
 // Etapa 3: notificaciones de Plasma y contador de no leídos (ver avisos.rs).
 // Etapa 4: links al navegador, descargas, recordar la ventana y borrar datos.
+// Etapa 5: tema Teto (ver tema.rs), ícono propio, instalación e inicio con el sistema.
 
 mod avisos;
 mod navegacion;
+mod tema;
 
-use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
+use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::TrayIconBuilder;
 use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindowBuilder, WindowEvent};
+use tauri_plugin_autostart::{MacosLauncher, ManagerExt};
 use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
 use tauri_plugin_window_state::StateFlags;
 
@@ -28,6 +31,10 @@ const BANDEJA: &str = "bandeja";
 // El script que se mete en WhatsApp. `include_str!` lo copia dentro del
 // programa al compilar, así no hay que distribuir el .js aparte.
 const INYECCION: &str = include_str!("../inject.js");
+
+// Al prender el compu, Quimera parte con este argumento y se queda en la
+// bandeja sin mostrar la ventana.
+const ARG_ESCONDIDA: &str = "--escondida";
 
 fn main() {
     tauri::Builder::default()
@@ -49,6 +56,12 @@ fn main() {
                 .with_state_flags(StateFlags::all() & !StateFlags::VISIBLE)
                 .build(),
         )
+        // Iniciar con el sistema: crea (o borra) un acceso en
+        // ~/.config/autostart que abre Quimera con --escondida.
+        .plugin(tauri_plugin_autostart::init(
+            MacosLauncher::LaunchAgent,
+            Some(vec![ARG_ESCONDIDA]),
+        ))
         // Los comandos que inject.js puede llamar desde WhatsApp.
         // El permiso para usarlos está en capabilities/whatsapp.json.
         .invoke_handler(tauri::generate_handler![
@@ -58,6 +71,7 @@ fn main() {
         .setup(|app| {
             let url = WHATSAPP_URL.parse().expect("la URL de WhatsApp es válida");
             let (app_nav, app_ventanas) = (app.handle().clone(), app.handle().clone());
+            let escondida = std::env::args().any(|arg| arg == ARG_ESCONDIDA);
 
             // La ventana se crea aquí (y no en tauri.conf.json) porque
             // carga una página externa y le pasamos el user agent.
@@ -66,7 +80,9 @@ fn main() {
                 .inner_size(1100.0, 750.0)
                 .min_inner_size(600.0, 450.0)
                 .user_agent(USER_AGENT)
+                .visible(!escondida)
                 .initialization_script(INYECCION)
+                .initialization_script(tema::script(app.handle()))
                 .on_navigation(move |url| navegacion::al_navegar(&app_nav, url))
                 .on_new_window(move |url, _| navegacion::al_pedir_ventana(&app_ventanas, &url))
                 .on_download(navegacion::al_descargar)
@@ -102,16 +118,25 @@ fn crear_bandeja(app: &AppHandle) -> tauri::Result<()> {
         true,
         None::<&str>,
     )?;
+    let al_iniciar = CheckMenuItem::with_id(
+        app,
+        "al_iniciar",
+        "Iniciar con el sistema",
+        true,
+        app.autolaunch().is_enabled().unwrap_or(false),
+        None::<&str>,
+    )?;
     let salir = MenuItem::with_id(app, "salir", "Salir", true, None::<&str>)?;
     let separador = PredefinedMenuItem::separator(app)?;
-    let menu = Menu::with_items(app, &[&alternar, &separador, &borrar, &salir])?;
+    let menu = Menu::with_items(app, &[&alternar, &separador, &al_iniciar, &borrar, &salir])?;
 
     TrayIconBuilder::with_id(BANDEJA)
         .icon(avisos::icono_app(app))
         .tooltip("Quimera")
         .menu(&menu)
-        .on_menu_event(|app, evento| match evento.id.as_ref() {
+        .on_menu_event(move |app, evento| match evento.id.as_ref() {
             "alternar" => alternar_ventana(app),
+            "al_iniciar" => alternar_inicio(app, &al_iniciar),
             "borrar" => borrar_datos(app),
             "salir" => app.exit(0),
             _ => {}
@@ -119,6 +144,22 @@ fn crear_bandeja(app: &AppHandle) -> tauri::Result<()> {
         .build(app)?;
 
     Ok(())
+}
+
+/// Activa o desactiva "Iniciar con el sistema".
+///
+/// El acceso que se crea apunta al programa que está corriendo: actívalo
+/// desde la Quimera instalada, no desde `cargo tauri dev`.
+fn alternar_inicio(app: &AppHandle, casilla: &CheckMenuItem<tauri::Wry>) {
+    let inicio = app.autolaunch();
+    let activado = inicio.is_enabled().unwrap_or(false);
+    let _ = if activado {
+        inicio.disable()
+    } else {
+        inicio.enable()
+    };
+    // La casilla siempre muestra lo que de verdad quedó, aunque algo falle.
+    let _ = casilla.set_checked(inicio.is_enabled().unwrap_or(false));
 }
 
 /// Si la ventana está a la vista la esconde; si no, la muestra.

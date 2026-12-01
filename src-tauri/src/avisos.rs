@@ -127,7 +127,8 @@ pub fn icono_app(app: &AppHandle) -> Image<'static> {
         .to_owned()
 }
 
-/// Copia del ícono con un punto amarillo arriba a la derecha (hay no leídos).
+/// Copia del ícono con un punto verde menta arriba a la derecha (hay no leídos).
+/// Verde y no amarillo, para que no se pierda encima del cuerno.
 fn con_punto(base: &Image<'_>) -> Image<'static> {
     let (ancho, alto) = (base.width(), base.height());
     let mut pixeles = base.rgba().to_vec();
@@ -143,7 +144,7 @@ fn con_punto(base: &Image<'_>) -> Image<'static> {
             let dy = y as f32 + 0.5 - centro_y;
             let distancia = (dx * dx + dy * dy).sqrt();
             let color = if distancia <= radio - borde {
-                [0xff, 0xd2, 0x3f, 0xff] // amarillo
+                [0x3d, 0xdc, 0x97, 0xff] // verde menta
             } else if distancia <= radio {
                 [0xff, 0xff, 0xff, 0xff] // borde blanco, para que se vea sobre el rojo
             } else {
@@ -188,7 +189,7 @@ mod pruebas {
             marcado.rgba()[i..i + 4].to_vec()
         };
 
-        assert_eq!(pixel(50, 14), vec![0xff, 0xd2, 0x3f, 0xff]); // centro del punto
+        assert_eq!(pixel(50, 14), vec![0x3d, 0xdc, 0x97, 0xff]); // centro del punto
         assert_eq!(pixel(32, 40), rojo.to_vec()); // centro del ícono, sin tocar
         assert_eq!(pixel(2, 62), rojo.to_vec()); // esquina contraria, sin tocar
     }

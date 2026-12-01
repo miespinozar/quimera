@@ -1,7 +1,74 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <rect width="512" height="512" rx="112" fill="#c8324a"/>
-  <path d="M256 104c-88 0-160 62-160 140 0 42 21 80 55 106l-15 62 66-36c17 5 35 8 54 8 88 0 160-62 160-140S344 104 256 104z" fill="#fff"/>
-  <circle cx="196" cy="244" r="20" fill="#c8324a"/>
-  <circle cx="256" cy="244" r="20" fill="#c8324a"/>
-  <circle cx="316" cy="244" r="20" fill="#c8324a"/>
+  <!-- Quimera: una burbuja de chat que es una criaturita (cuernos, ojos,
+       colmillo y la cola de la burbuja con punta de dragón). -->
+  <defs>
+    <clipPath id="fondo"><rect width="512" height="512" rx="112"/></clipPath>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="#241a20"/>
+
+  <!-- cuernos -->
+  <path d="M168 150 C150 104 160 74 186 58 C182 92 196 120 214 140 Z" fill="#f2c14e"/>
+  <path d="M344 150 C362 104 352 74 326 58 C330 92 316 120 298 140 Z" fill="#f2c14e"/>
+
+  <!-- taladritos: dos colitas en espiral (detrás del cuerpo),
+       recortadas con la forma del fondo -->
+  <g clip-path="url(#fondo)">
+  <g transform="translate(108 176) rotate(20) scale(1.3 1.22)">
+    <path d="M-40 0 C-42 60 -30 150 0 250 C30 150 42 60 40 0 C25 -14 -25 -14 -40 0 Z" fill="#b02d48"/>
+    <path d="M-41.6 20 Q0 44 41.6 20" stroke="#7c1f33" stroke-width="8" fill="none" stroke-linecap="round"/>
+    <path d="M-22.9 8 Q-4.2 4 10.4 8" stroke="#ee7891" stroke-width="5" fill="none" stroke-linecap="round"/>
+    <path d="M-36.2 64 Q0 88 36.2 64" stroke="#7c1f33" stroke-width="8" fill="none" stroke-linecap="round"/>
+    <path d="M-19.9 52 Q-3.6 48 9.0 52" stroke="#ee7891" stroke-width="5" fill="none" stroke-linecap="round"/>
+    <path d="M-29.7 106 Q0 130 29.7 106" stroke="#7c1f33" stroke-width="8" fill="none" stroke-linecap="round"/>
+    <path d="M-16.3 94 Q-3.0 90 7.4 94" stroke="#ee7891" stroke-width="5" fill="none" stroke-linecap="round"/>
+    <path d="M-23.0 144 Q0 168 23.0 144" stroke="#7c1f33" stroke-width="8" fill="none" stroke-linecap="round"/>
+    <path d="M-12.6 132 Q-2.3 128 5.7 132" stroke="#ee7891" stroke-width="5" fill="none" stroke-linecap="round"/>
+    <path d="M-16.4 178 Q0 202 16.4 178" stroke="#7c1f33" stroke-width="8" fill="none" stroke-linecap="round"/>
+    <path d="M-9.0 166 Q-1.6 162 4.1 166" stroke="#ee7891" stroke-width="5" fill="none" stroke-linecap="round"/>
+    <path d="M-10.6 206 Q0 230 10.6 206" stroke="#7c1f33" stroke-width="8" fill="none" stroke-linecap="round"/>
+    <path d="M-5.8 194 Q-1.1 190 2.6 194" stroke="#ee7891" stroke-width="5" fill="none" stroke-linecap="round"/>
+  </g>
+  <g transform="translate(404 176) rotate(-20) scale(1.3 1.22)">
+    <path d="M-40 0 C-42 60 -30 150 0 250 C30 150 42 60 40 0 C25 -14 -25 -14 -40 0 Z" fill="#b02d48"/>
+    <path d="M-41.6 20 Q0 44 41.6 20" stroke="#7c1f33" stroke-width="8" fill="none" stroke-linecap="round"/>
+    <path d="M-22.9 8 Q-4.2 4 10.4 8" stroke="#ee7891" stroke-width="5" fill="none" stroke-linecap="round"/>
+    <path d="M-36.2 64 Q0 88 36.2 64" stroke="#7c1f33" stroke-width="8" fill="none" stroke-linecap="round"/>
+    <path d="M-19.9 52 Q-3.6 48 9.0 52" stroke="#ee7891" stroke-width="5" fill="none" stroke-linecap="round"/>
+    <path d="M-29.7 106 Q0 130 29.7 106" stroke="#7c1f33" stroke-width="8" fill="none" stroke-linecap="round"/>
+    <path d="M-16.3 94 Q-3.0 90 7.4 94" stroke="#ee7891" stroke-width="5" fill="none" stroke-linecap="round"/>
+    <path d="M-23.0 144 Q0 168 23.0 144" stroke="#7c1f33" stroke-width="8" fill="none" stroke-linecap="round"/>
+    <path d="M-12.6 132 Q-2.3 128 5.7 132" stroke="#ee7891" stroke-width="5" fill="none" stroke-linecap="round"/>
+    <path d="M-16.4 178 Q0 202 16.4 178" stroke="#7c1f33" stroke-width="8" fill="none" stroke-linecap="round"/>
+    <path d="M-9.0 166 Q-1.6 162 4.1 166" stroke="#ee7891" stroke-width="5" fill="none" stroke-linecap="round"/>
+    <path d="M-10.6 206 Q0 230 10.6 206" stroke="#7c1f33" stroke-width="8" fill="none" stroke-linecap="round"/>
+    <path d="M-5.8 194 Q-1.1 190 2.6 194" stroke="#ee7891" stroke-width="5" fill="none" stroke-linecap="round"/>
+  </g>
+  </g>
+
+  <!-- cuerpo/burbuja + cola con punta -->
+  <path d="M256 132
+           C352 132 420 192 420 268
+           C420 344 352 400 256 400
+           C236 400 217 398 199 393
+           L150 440 L120 452 L134 424 L150 378
+           C112 352 92 312 92 268
+           C92 192 160 132 256 132 Z" fill="#d23a55"/>
+  <!-- brillo -->
+  <path d="M150 220 C166 182 200 162 236 156" stroke="#ff8fa3" stroke-width="16" stroke-linecap="round" fill="none"/>
+
+  <!-- ojos -->
+  <ellipse cx="206" cy="262" rx="30" ry="36" fill="#fff6ee"/>
+  <ellipse cx="306" cy="262" rx="30" ry="36" fill="#fff6ee"/>
+  <circle cx="212" cy="270" r="17" fill="#241a20"/>
+  <circle cx="300" cy="270" r="17" fill="#241a20"/>
+  <circle cx="218" cy="262" r="6" fill="#fff"/>
+  <circle cx="306" cy="262" r="6" fill="#fff"/>
+
+  <!-- sonrisa con colmillito -->
+  <path d="M226 326 Q256 350 286 326" stroke="#241a20" stroke-width="10" stroke-linecap="round" fill="none"/>
+  <path d="M270 334 L278 352 L284 330 Z" fill="#fff6ee"/>
+
+  <!-- mejillas -->
+  <ellipse cx="166" cy="318" rx="20" ry="11" fill="#ff8fa3" opacity="0.7"/>
+  <ellipse cx="346" cy="318" rx="20" ry="11" fill="#ff8fa3" opacity="0.7"/>
 </svg>

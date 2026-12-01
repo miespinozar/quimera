@@ -1,0 +1,60 @@
+/* Tema Teto para WhatsApp: el verde pasa a rojo y rosado.
+ *
+ * WhatsApp guarda sus colores en variables CSS (--algo). Aquí solo
+ * cambiamos esas variables: así no tocamos la estructura de la página y,
+ * si WhatsApp cambia algo, lo peor que pasa es que vuelve un poco de verde.
+ * Van en :root, body y body.dark para ganarle a las de WhatsApp.
+ */
+:root,
+body,
+body.dark {
+  /* Acento: botones, links, chats activos, íconos destacados */
+  --WDS-accent: #e0405e !important;
+  --WDS-content-action-emphasized: #e0405e !important;
+  --WDS-content-external-link: #ff7a95 !important;
+  --WDS-persistent-always-branded: #e0405e !important;
+  --WDS-persistent-activity-indicator: #ff5c7a !important;
+  --text-action: #ff6b86 !important;
+  --icon-high-emphasis: #ff6b86 !important;
+  --icon-primary: #ff6b86 !important;
+  --sender-superpower-title: #ff6b86 !important;
+  --link-alt: #ff7a95 !important;
+
+  /* Contadores de no leídos y anillo de estados */
+  --badge-pending: #c8324a !important;
+  --status-ring-unread: #e0405e !important;
+
+  /* Tus burbujas de mensaje */
+  --outgoing-background: #6b1f30 !important;
+  --WDS-systems-bubble-surface-outgoing: #6b1f30 !important;
+
+  /* Audios y barra de carga */
+  --ptt-green: #ff5c7a !important;
+  --ptt-thumb-incoming-unplayed: #ff5c7a !important;
+  --splashscreen-progress-primary: #e0405e !important;
+}
+
+/* La Teto chibi de la esquina (solo si existe ~/.config/quimera/teto.png).
+ * No recibe clics: todo lo que está debajo sigue funcionando. */
+#quimera-teto {
+  position: fixed;
+  right: 18px;
+  bottom: 70px;
+  width: 96px;
+  height: auto;
+  opacity: 0.85;
+  pointer-events: none;
+  z-index: 50;
+  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.45));
+  transition: opacity 0.2s;
+}
+
+/* En la pantalla de bienvenida (sin chat abierto): grande y centrada en el
+ * panel derecho. `left` lo calcula tema.rs según el ancho de la lista. */
+#quimera-teto.bienvenida {
+  right: auto;
+  bottom: 90px;
+  width: 200px;
+  opacity: 0.95;
+  transform: translateX(-50%);
+}
