@@ -2,8 +2,9 @@
 //!
 //! Los dos comandos de aquí los llama inject.js desde dentro de WhatsApp.
 
+use std::collections::HashMap;
 use std::path::PathBuf;
-use std::sync::OnceLock;
+use std::sync::{Mutex, MutexGuard, OnceLock};
 
 use notify_rust::Notification;
 use tauri::image::Image;
@@ -12,14 +13,58 @@ use tauri_plugin_opener::OpenerExt;
 
 use crate::{BANDEJA, VENTANA, mostrar_ventana};
 
+/// Máximo de notificaciones esperando un clic al mismo tiempo. Cada una
+/// ocupa un hilo; pasado este número, igual se muestran, pero el clic ya no
+/// abre el chat. Es un tope de seguridad: con el reemplazo por chat y la
+/// limpieza al abrir Quimera, en la práctica no se llega.
+const MAX_ESPERANDO: usize = 40;
+
+/// Notificaciones de mensajes que siguen en Plasma esperando un clic.
+///
+/// Plasma no avisa cuando una notificación se esconde (la guarda en el
+/// historial con su botón activo), así que sin esto los hilos que esperan
+/// el clic se acumularían durante todo el día.
+#[derive(Default)]
+struct Pendientes {
+    /// Chat (la etiqueta que pone WhatsApp) → número de la notificación en
+    /// Plasma, para reemplazar en vez de apilar: una notificación por chat.
+    por_chat: HashMap<String, u32>,
+    /// Número en Plasma → número en inject.js de la notificación más reciente,
+    /// para que el clic abra el chat correcto. Cada entrada tiene un hilo
+    /// esperando.
+    esperando: HashMap<u32, u32>,
+}
+
+fn pendientes() -> MutexGuard<'static, Pendientes> {
+    static PENDIENTES: OnceLock<Mutex<Pendientes>> = OnceLock::new();
+    PENDIENTES
+        .get_or_init(Default::default)
+        .lock()
+        // Si un hilo se cayó con el candado tomado, los datos igual sirven.
+        .unwrap_or_else(|envenenado| envenenado.into_inner())
+}
+
 /// Muestra una notificación de Plasma por un mensaje nuevo.
 ///
 /// `id` es el número que inject.js le dio a la notificación: si haces clic
-/// en ella, se lo devolvemos para que WhatsApp abra ese chat.
+/// en ella, se lo devolvemos para que WhatsApp abra ese chat. `etiqueta`
+/// identifica el chat: un mensaje nuevo del mismo chat reemplaza la
+/// notificación anterior en vez de apilarse.
 #[tauri::command]
-pub fn notificar(app: AppHandle, id: u32, titulo: String, cuerpo: String) {
-    // Esperar el clic bloquea, así que cada notificación vive en su propio hilo.
+pub fn notificar(
+    app: AppHandle,
+    id: u32,
+    titulo: String,
+    cuerpo: String,
+    etiqueta: Option<String>,
+) {
+    // Mostrar y esperar el clic bloquean: se hace en un hilo aparte.
     std::thread::spawn(move || {
+        let etiqueta = etiqueta.filter(|e| !e.is_empty());
+        let anterior = etiqueta
+            .as_ref()
+            .and_then(|e| pendientes().por_chat.get(e).copied());
+
         let mut notificacion = Notification::new();
         notificacion
             .appname("Quimera")
@@ -29,7 +74,9 @@ pub fn notificar(app: AppHandle, id: u32, titulo: String, cuerpo: String) {
             .body(&escapar_html(&cuerpo))
             // "default" es la acción de hacer clic en la notificación misma.
             .action("default", "Abrir chat");
-
+        if let Some(numero) = anterior {
+            notificacion.id(numero);
+        }
         if let Some(ruta) = ruta_icono(&app) {
             notificacion.icon(ruta);
         }
@@ -37,15 +84,59 @@ pub fn notificar(app: AppHandle, id: u32, titulo: String, cuerpo: String) {
         let Ok(mostrada) = notificacion.show() else {
             return;
         };
+        let numero = mostrada.id();
+
+        {
+            let mut p = pendientes();
+            if let Some(e) = etiqueta {
+                p.por_chat.insert(e, numero);
+            }
+            let ya_hay_hilo = p.esperando.contains_key(&numero);
+            if !ya_hay_hilo && p.esperando.len() >= MAX_ESPERANDO {
+                return;
+            }
+            p.esperando.insert(numero, id);
+            if ya_hay_hilo {
+                // Era un reemplazo: el hilo de antes sigue esperando y ahora
+                // abrirá este mensaje, el más nuevo.
+                return;
+            }
+        }
 
         mostrada.wait_for_action(|accion| {
             if accion == "default" {
+                let ultimo = pendientes().esperando.get(&numero).copied();
                 mostrar_ventana(&app);
-                if let Some(ventana) = app.get_webview_window(VENTANA) {
-                    let _ = ventana.eval(format!("window.__quimeraClic?.({id})"));
+                if let (Some(ventana), Some(ultimo)) = (app.get_webview_window(VENTANA), ultimo) {
+                    let _ = ventana.eval(format!("window.__quimeraClic?.({ultimo})"));
                 }
             }
         });
+
+        // Clic o cierre: esta notificación ya no espera nada.
+        let mut p = pendientes();
+        p.esperando.remove(&numero);
+        p.por_chat.retain(|_, n| *n != numero);
+    });
+}
+
+/// Quita de Plasma las notificaciones de mensajes que siguen pendientes.
+/// Se llama al abrir Quimera: ya estás mirando los chats.
+///
+/// La librería no deja cerrar una notificación desde otro hilo, así que
+/// mostramos una "nueva" con el mismo número (la reemplaza) y la cerramos.
+/// Plasma avisa el cierre y los hilos que esperaban terminan solos.
+pub fn cerrar_pendientes() {
+    let numeros: Vec<u32> = pendientes().esperando.keys().copied().collect();
+    if numeros.is_empty() {
+        return;
+    }
+    std::thread::spawn(move || {
+        for numero in numeros {
+            if let Ok(mango) = Notification::new().appname("Quimera").id(numero).show() {
+                mango.close();
+            }
+        }
     });
 }
 

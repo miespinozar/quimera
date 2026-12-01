@@ -3,6 +3,8 @@
 //! - Los links de los chats se abren en tu navegador, no dentro de Quimera.
 //! - Los archivos que descargas de WhatsApp van a ~/Descargas.
 
+use std::path::Path;
+
 use tauri::webview::{DownloadEvent, NewWindowResponse};
 use tauri::{AppHandle, Manager, Url, Webview, Wry};
 use tauri_plugin_opener::OpenerExt;
@@ -16,17 +18,31 @@ const SITIO: &str = "web.whatsapp.com";
 /// Se cargan como mini páginas (iframes) dentro de WhatsApp.
 const PIEZAS_INTERNAS: &str = ".whatsapp.net";
 
+/// ¿Es WhatsApp o una de sus piezas internas, por https?
+fn es_de_whatsapp(url: &Url) -> bool {
+    url.scheme() == "https"
+        && url
+            .host_str()
+            .is_some_and(|host| host == SITIO || host.ends_with(PIEZAS_INTERNAS))
+}
+
 /// ¿Esta dirección se puede cargar dentro de Quimera?
 ///
-/// Además de WhatsApp y sus piezas internas, dejamos pasar `blob:`, `data:`
-/// y `about:`, que son cosas de la página misma (imágenes, archivos,
-/// páginas vacías).
+/// Pasan WhatsApp, sus piezas internas y lo mínimo que la página necesita:
+/// - `blob:` creados por WhatsApp (archivos que arma la página misma),
+/// - `about:blank` y `about:srcdoc` (mini páginas vacías o escritas a mano).
+///
+/// `data:` y cualquier otro `about:` no: pueden ser páginas completas
+/// armadas con código, y WhatsApp no las necesita.
 pub fn se_queda_adentro(url: &Url) -> bool {
     match url.scheme() {
-        "https" => url
-            .host_str()
-            .is_some_and(|host| host == SITIO || host.ends_with(PIEZAS_INTERNAS)),
-        "blob" | "data" | "about" => true,
+        "https" => es_de_whatsapp(url),
+        // Un blob lleva adentro el origen que lo creó: blob:https://web.whatsapp.com/…
+        "blob" => url
+            .path()
+            .parse::<Url>()
+            .is_ok_and(|origen| es_de_whatsapp(&origen)),
+        "about" => matches!(url.path(), "blank" | "srcdoc"),
         _ => false,
     }
 }
@@ -65,22 +81,40 @@ pub fn al_pedir_ventana(app: &AppHandle, url: &Url) -> NewWindowResponse<Wry> {
     NewWindowResponse::Deny
 }
 
-/// Descargas: Tauri ya elige ~/Descargas y un nombre que no pise otro
-/// archivo; nosotros solo avisamos cuando termina.
-pub fn al_descargar(webview: Webview, evento: DownloadEvent<'_>) -> bool {
-    if let DownloadEvent::Finished {
-        path: Some(ruta),
-        success: true,
-        ..
-    } = evento
-    {
-        let nombre = ruta
+/// ¿El archivo queda directo dentro de la carpeta de descargas, con un
+/// nombre normal? Nada de subcarpetas, `../` ni archivos ocultos (`.algo`).
+pub fn descarga_segura(destino: &Path, carpeta: &Path) -> bool {
+    destino.parent() == Some(carpeta)
+        && destino
             .file_name()
-            .map(|n| n.to_string_lossy().into_owned())
-            .unwrap_or_default();
-        avisos::descarga_lista(webview.app_handle().clone(), nombre, ruta);
+            .and_then(|nombre| nombre.to_str())
+            .is_some_and(|nombre| !nombre.is_empty() && !nombre.starts_with('.'))
+}
+
+/// Descargas: Tauri elige ~/Descargas y un nombre que no pise otro archivo.
+/// Igual lo revisamos nosotros (si algo se ve raro, se cancela) y avisamos
+/// cuando termina.
+pub fn al_descargar(webview: Webview, evento: DownloadEvent<'_>) -> bool {
+    match evento {
+        DownloadEvent::Requested { destination, .. } => webview
+            .app_handle()
+            .path()
+            .download_dir()
+            .is_ok_and(|carpeta| descarga_segura(destination, &carpeta)),
+        DownloadEvent::Finished {
+            path: Some(ruta),
+            success: true,
+            ..
+        } => {
+            let nombre = ruta
+                .file_name()
+                .map(|n| n.to_string_lossy().into_owned())
+                .unwrap_or_default();
+            avisos::descarga_lista(webview.app_handle().clone(), nombre, ruta);
+            true
+        }
+        _ => true,
     }
-    true
 }
 
 #[cfg(test)]
@@ -96,6 +130,7 @@ mod pruebas {
         assert!(se_queda_adentro(&url("https://web.whatsapp.com/")));
         assert!(se_queda_adentro(&url("blob:https://web.whatsapp.com/1234")));
         assert!(se_queda_adentro(&url("about:blank")));
+        assert!(se_queda_adentro(&url("about:srcdoc")));
         // Las piezas internas que antes se abrían solas en el navegador
         assert!(se_queda_adentro(&url(
             "https://webtp.whatsapp.net/pdf-viewer/?locale=es_LA"
@@ -115,6 +150,11 @@ mod pruebas {
             "https://flows.whatsapp.net.malo.cl/"
         )));
         assert!(!se_queda_adentro(&url("https://malowhatsapp.net/")));
+        // Páginas armadas con código, o blobs creados por otro sitio
+        assert!(!se_queda_adentro(&url("data:text/html,<h1>hola</h1>")));
+        assert!(!se_queda_adentro(&url("blob:https://malo.cl/1234")));
+        assert!(!se_queda_adentro(&url("blob:http://web.whatsapp.com/1234")));
+        assert!(!se_queda_adentro(&url("about:config")));
         // WhatsApp, pero sin cifrar
         assert!(!se_queda_adentro(&url("http://web.whatsapp.com/")));
     }
@@ -126,5 +166,20 @@ mod pruebas {
         assert!(!se_puede_abrir_afuera(&url("file:///etc/passwd")));
         assert!(!se_puede_abrir_afuera(&url("javascript:alert(1)")));
         assert!(!se_puede_abrir_afuera(&url("steam://run/123")));
+    }
+
+    #[test]
+    fn descargas_solo_directo_en_la_carpeta() {
+        let carpeta = Path::new("/home/teto/Descargas");
+        assert!(descarga_segura(&carpeta.join("planilla.xlsx"), carpeta));
+        assert!(descarga_segura(&carpeta.join("foto (1).jpg"), carpeta));
+        // Subcarpetas, salirse con ../, otras carpetas, ocultos
+        assert!(!descarga_segura(&carpeta.join("sub/archivo.txt"), carpeta));
+        assert!(!descarga_segura(&carpeta.join("../.bashrc"), carpeta));
+        assert!(!descarga_segura(
+            Path::new("/home/teto/.config/autostart/x.desktop"),
+            carpeta
+        ));
+        assert!(!descarga_segura(&carpeta.join(".escondido"), carpeta));
     }
 }

@@ -39,7 +39,9 @@
 
       this.id = siguienteId++;
       activas.set(this.id, this);
-      invocar("notificar", { id: this.id, titulo, cuerpo: this.body });
+      // `etiqueta` identifica el chat: Quimera muestra una notificación por
+      // chat y la va reemplazando, en vez de apilar una por mensaje.
+      invocar("notificar", { id: this.id, titulo, cuerpo: this.body, etiqueta: this.tag });
       setTimeout(() => this._emitir("show"), 0);
     }
 

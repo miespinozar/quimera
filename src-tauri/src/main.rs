@@ -95,9 +95,15 @@ fn main() {
             // Al apretar la X no salimos: escondemos la ventana para que
             // WhatsApp siga conectado y lleguen los mensajes.
             // Para salir de verdad está "Salir" en el menú de la bandeja.
-            if let WindowEvent::CloseRequested { api, .. } = evento {
-                api.prevent_close();
-                let _ = ventana.hide();
+            match evento {
+                WindowEvent::CloseRequested { api, .. } => {
+                    api.prevent_close();
+                    let _ = ventana.hide();
+                }
+                // Si estás mirando Quimera, las notificaciones de mensajes
+                // ya no hacen falta.
+                WindowEvent::Focused(true) => avisos::cerrar_pendientes(),
+                _ => {}
             }
         })
         .run(tauri::generate_context!())
