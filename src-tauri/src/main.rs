@@ -70,7 +70,7 @@ fn main() {
         ])
         .setup(|app| {
             let url = WHATSAPP_URL.parse().expect("la URL de WhatsApp es válida");
-            let (app_nav, app_ventanas) = (app.handle().clone(), app.handle().clone());
+            let app_ventanas = app.handle().clone();
             let escondida = std::env::args().any(|arg| arg == ARG_ESCONDIDA);
 
             // La ventana se crea aquí (y no en tauri.conf.json) porque
@@ -83,7 +83,7 @@ fn main() {
                 .visible(!escondida)
                 .initialization_script(INYECCION)
                 .initialization_script(tema::script(app.handle()))
-                .on_navigation(move |url| navegacion::al_navegar(&app_nav, url))
+                .on_navigation(navegacion::al_navegar)
                 .on_new_window(move |url, _| navegacion::al_pedir_ventana(&app_ventanas, &url))
                 .on_download(navegacion::al_descargar)
                 .build()?;

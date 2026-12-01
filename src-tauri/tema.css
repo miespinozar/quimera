@@ -19,6 +19,16 @@ body.dark {
   --icon-primary: #ff6b86 !important;
   --sender-superpower-title: #ff6b86 !important;
   --link-alt: #ff7a95 !important;
+  --button-alternative: #e0405e !important;
+  --input-border-active: #e0405e !important;
+  --green-deep: #c8324a !important;
+  --button-bubble: rgba(224, 64, 94, 0.7) !important;
+  --qc-quantity-label-highlighted-background: #c8324a !important;
+
+  /* Fondos verdes oscuros: el filtro elegido ("Todos"), botones suaves */
+  --WDS-accent-deemphasized: #3a1520 !important;
+  --WDS-components-filter-surface-selected: #3a1520 !important;
+  --WDS-secondary-positive-deemphasized: #3a1520 !important;
 
   /* Contadores de no leídos y anillo de estados */
   --badge-pending: #c8324a !important;
@@ -31,6 +41,11 @@ body.dark {
   /* Audios y barra de carga */
   --ptt-green: #ff5c7a !important;
   --ptt-thumb-incoming-unplayed: #ff5c7a !important;
+  --ptt-draft-thumb: #ff5c7a !important;
+  --ptt-waveform-outgoing-unplayed: #a8546a !important;
+  --audio-track-outgoing: #8a2a40 !important;
+  --audio-progress-incoming: #ff7a95 !important;
+  --spinner-outgoing: #a8546a !important;
   --splashscreen-progress-primary: #e0405e !important;
 }
 
@@ -44,7 +59,9 @@ body.dark {
   height: auto;
   opacity: 0.85;
   pointer-events: none;
-  z-index: 50;
+  /* Bien arriba: WhatsApp pone sus paneles en capas altas y la tapaban.
+   * Como no recibe clics, igual se puede usar todo lo que tiene debajo. */
+  z-index: 2147483000;
   filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.45));
   transition: opacity 0.2s;
 }

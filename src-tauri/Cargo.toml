@@ -1,6 +1,6 @@
 [package]
 name = "quimera"
-version = "0.1.0"
+version = "0.1.2"
 description = "WhatsApp Web para Linux, mitad web y mitad nativa"
 edition = "2024"
 

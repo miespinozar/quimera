@@ -9,16 +9,23 @@ use tauri_plugin_opener::OpenerExt;
 
 use crate::avisos;
 
-/// El único sitio que se carga dentro de Quimera.
+/// El sitio que se carga dentro de Quimera.
 const SITIO: &str = "web.whatsapp.com";
 
-/// ¿Esta dirección se queda dentro de Quimera?
+/// Dominio de las piezas internas de WhatsApp (el visor de PDF, la caché…).
+/// Se cargan como mini páginas (iframes) dentro de WhatsApp.
+const PIEZAS_INTERNAS: &str = ".whatsapp.net";
+
+/// ¿Esta dirección se puede cargar dentro de Quimera?
 ///
-/// Además de WhatsApp en sí, dejamos pasar `blob:`, `data:` y `about:`,
-/// que son cosas internas de la página (imágenes, archivos, páginas vacías).
+/// Además de WhatsApp y sus piezas internas, dejamos pasar `blob:`, `data:`
+/// y `about:`, que son cosas de la página misma (imágenes, archivos,
+/// páginas vacías).
 pub fn se_queda_adentro(url: &Url) -> bool {
     match url.scheme() {
-        "https" => url.host_str() == Some(SITIO),
+        "https" => url
+            .host_str()
+            .is_some_and(|host| host == SITIO || host.ends_with(PIEZAS_INTERNAS)),
         "blob" | "data" | "about" => true,
         _ => false,
     }
@@ -40,14 +47,15 @@ pub fn abrir_afuera(app: &AppHandle, url: &Url) {
     }
 }
 
-/// Cuando la página quiere ir a otra dirección (por ejemplo, un link).
-/// Devuelve `true` para dejarla pasar dentro de Quimera.
-pub fn al_navegar(app: &AppHandle, url: &Url) -> bool {
-    if se_queda_adentro(url) {
-        return true;
-    }
-    abrir_afuera(app, url);
-    false
+/// Cuando algo quiere cargarse dentro de Quimera: la página entera o una
+/// mini página (iframe). Devuelve `true` para dejarlo pasar.
+///
+/// Lo que no es de WhatsApp se bloquea en silencio. NO lo mandamos al
+/// navegador: aquí también llegan los iframes que WhatsApp carga solo, y se
+/// te abrirían pestañas sin que tocaras nada. Los links que sí tocas llegan
+/// por `al_pedir_ventana`.
+pub fn al_navegar(url: &Url) -> bool {
+    se_queda_adentro(url)
 }
 
 /// Cuando la página quiere abrir una ventana nueva (los links de los chats
@@ -88,6 +96,13 @@ mod pruebas {
         assert!(se_queda_adentro(&url("https://web.whatsapp.com/")));
         assert!(se_queda_adentro(&url("blob:https://web.whatsapp.com/1234")));
         assert!(se_queda_adentro(&url("about:blank")));
+        // Las piezas internas que antes se abrían solas en el navegador
+        assert!(se_queda_adentro(&url(
+            "https://webtp.whatsapp.net/pdf-viewer/?locale=es_LA"
+        )));
+        assert!(se_queda_adentro(&url(
+            "https://flows.whatsapp.net/flows/cache_management/"
+        )));
     }
 
     #[test]
@@ -96,6 +111,10 @@ mod pruebas {
         assert!(!se_queda_adentro(&url("https://faq.whatsapp.com/")));
         // Un sitio que se hace pasar por WhatsApp
         assert!(!se_queda_adentro(&url("https://web.whatsapp.com.malo.cl/")));
+        assert!(!se_queda_adentro(&url(
+            "https://flows.whatsapp.net.malo.cl/"
+        )));
+        assert!(!se_queda_adentro(&url("https://malowhatsapp.net/")));
         // WhatsApp, pero sin cifrar
         assert!(!se_queda_adentro(&url("http://web.whatsapp.com/")));
     }
