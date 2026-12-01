@@ -125,6 +125,12 @@ cargo test
 - En Linux no se puede hacer clic directo sobre el ícono de la bandeja; todo se hace desde su menú.
 - Probada solo en **Fedora con KDE Plasma** (Wayland).
 
+## Licencia
+
+Copyright 2026 Matías Espinoza.
+
+Quimera se distribuye bajo la [Licencia Apache 2.0](LICENSE): puedes usar, copiar, modificar y distribuir el código, también en otros proyectos, siempre que mantengas el aviso de copyright y la licencia, y indiques qué archivos cambiaste.
+
 ## Aviso
 
 Quimera es un proyecto personal, sin relación con WhatsApp ni con Meta. WhatsApp es una marca de Meta Platforms, Inc.
