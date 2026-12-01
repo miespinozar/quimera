@@ -75,3 +75,13 @@ body.dark {
   opacity: 0.95;
   transform: translateX(-50%);
 }
+
+/* Con un chat abierto: en la barra de íconos de la izquierda, centrada en el
+ * hueco vacío. `left` y `top` los calcula tema.rs. */
+#quimera-teto.barra {
+  right: auto;
+  bottom: auto;
+  width: 54px;
+  opacity: 0.95;
+  transform: translate(-50%, -50%);
+}

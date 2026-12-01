@@ -65,12 +65,28 @@ pub fn script(app: &AppHandle) -> String {
     if (!teto) return;
     const lista = document.getElementById("side");
     const bienvenida = lista && !document.getElementById("main");
+    // Con un chat abierto va en la barra de íconos de la izquierda, en el
+    // hueco entre los íconos de arriba y los de abajo.
+    const arriba = document.querySelector('[data-testid="navbar-primary-section"]');
+    const abajo = document.querySelector('[data-testid="navbar-footer-section"]');
+    const enBarra = !bienvenida && arriba && abajo;
+
     teto.classList.toggle("bienvenida", Boolean(bienvenida));
+    teto.classList.toggle("barra", Boolean(enBarra));
+
     if (bienvenida) {{
       const borde = lista.getBoundingClientRect().right;
       teto.style.left = `${{borde + (window.innerWidth - borde) / 2}}px`;
+      teto.style.top = "";
+    }} else if (enBarra) {{
+      const a = arriba.getBoundingClientRect();
+      const b = abajo.getBoundingClientRect();
+      teto.style.left = `${{a.left + a.width / 2}}px`;
+      teto.style.top = `${{(a.bottom + b.top) / 2}}px`;
     }} else {{
+      // Si WhatsApp cambia y no encontramos la barra: a la esquina.
       teto.style.left = "";
+      teto.style.top = "";
     }}
   }};
 
